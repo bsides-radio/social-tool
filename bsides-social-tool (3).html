@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>B-Sides Radio — Social Artwork Tool</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d0d0d;
+      --panel: #171717;
+      --panel-2: #202020;
+      --line: #303030;
+      --muted: #969696;
+      --text: #f7f7f2;
+      --accent: #f0ff45;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 14px;
+      overflow-x: hidden;
+    }
+
+    button, input, select { font: inherit; }
+    button, label, input[type="range"], input[type="color"] { -webkit-tap-highlight-color: transparent; }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 344px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 22px;
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    .brandbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .app-title { display: flex; align-items: center; gap: 10px; }
+    .mini-logo { width: 34px; height: 34px; display: block; }
+    .app-title h1 { margin: 0; font-size: 15px; line-height: 1.05; letter-spacing: -.02em; }
+    .app-title span { display: block; color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; margin-top: 3px; }
+
+    .status-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    .status-dot::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(240,255,69,.12);
+    }
+
+    .section { padding: 18px 0; border-top: 1px solid var(--line); }
+    .section:first-of-type { border-top: 0; padding-top: 0; }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: #0f0f0f;
+      border: 1px solid #292929;
+    }
+
+    .format-btn {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 4px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+
+    .format-btn strong { display: block; color: inherit; font-size: 12px; }
+    .format-btn small { display: block; margin-top: 2px; font-size: 9px; opacity: .72; }
+    .format-btn:hover { color: var(--text); }
+    .format-btn.active { color: #111; background: var(--accent); }
+
+    .field { display: grid; gap: 7px; margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field > label, .range-head label {
+      color: #c8c8c8;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .text-input {
+      width: 100%;
+      min-width: 0;
+      padding: 11px 12px;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      outline: none;
+      background: #101010;
+      transition: border-color .16s ease, box-shadow .16s ease;
+    }
+
+    .text-input:focus { border-color: #5b5b5b; box-shadow: 0 0 0 3px rgba(255,255,255,.04); }
+
+    .upload {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 110px;
+      padding: 16px;
+      border: 1px dashed #4b4b4b;
+      border-radius: 12px;
+      color: var(--muted);
+      text-align: center;
+      background: #111;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+
+    .upload:hover, .upload.dragover { border-color: var(--accent); background: rgba(240,255,69,.045); }
+    .upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .upload-icon { font-size: 23px; line-height: 1; color: var(--text); margin-bottom: 7px; }
+    .upload strong { display: block; color: var(--text); font-size: 12px; }
+    .upload small { display: block; margin-top: 4px; font-size: 10px; }
+    .file-meta { margin-top: 8px; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+
+    .range { margin-bottom: 12px; }
+    .range:last-child { margin-bottom: 0; }
+    .range-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .range-value { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .color-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #101010;
+    }
+
+    input[type="color"] { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; cursor: pointer; }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
+    .color-code { font-size: 11px; font-variant-numeric: tabular-nums; }
+    .disabled-note { margin: 8px 0 0; color: var(--muted); font-size: 10px; line-height: 1.4; }
+
+    .btn {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--text);
+      background: #232323;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .12s ease, background .15s ease, border-color .15s ease;
+    }
+
+    .btn:hover { border-color: #555; background: #2b2b2b; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { color: #111; border-color: var(--accent); background: var(--accent); }
+    .btn.ghost { padding: 9px 11px; font-size: 11px; background: transparent; }
+    .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .workspace {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      background:
+        radial-gradient(circle at 50% 25%, rgba(255,255,255,.055), transparent 32%),
+        #0b0b0b;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 66px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(13,13,13,.82);
+      backdrop-filter: blur(12px);
+    }
+
+    .format-label { font-weight: 700; letter-spacing: -.01em; }
+    .format-label small { margin-left: 7px; color: var(--muted); font-weight: 400; }
+    .hint { color: var(--muted); font-size: 11px; }
+    .hint kbd { padding: 3px 6px; border: 1px solid #383838; border-bottom-color: #4e4e4e; border-radius: 5px; color: #cfcfcf; background: #191919; font: inherit; }
+
+    .stage-wrap {
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      padding: 34px;
+      overflow: auto;
+    }
+
+    .canvas-shell {
+      position: relative;
+      display: block;
+      flex: none;
+      width: max-content;
+      height: max-content;
+      max-width: none;
+      max-height: none;
+      overflow: hidden;
+      line-height: 0;
+      box-shadow: 0 28px 80px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.07);
+      background: transparent;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      max-width: none;
+      max-height: none;
+      width: auto;
+      height: auto;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas.dragging { cursor: grabbing; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      z-index: 5;
+      transform: translate(-50%, 16px);
+      padding: 10px 14px;
+      border: 1px solid #3d3d3d;
+      border-radius: 999px;
+      color: var(--text);
+      background: rgba(20,20,20,.95);
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: .22s ease;
+      font-size: 11px;
+    }
+
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: relative; width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      .workspace { min-height: 82vh; }
+      .topbar { position: sticky; top: 0; z-index: 2; }
+      .stage-wrap { padding: 22px; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="sidebar">
+      <div class="brandbar">
+        <div class="app-title">
+          <img class="mini-logo" id="miniLogo" alt="B-Sides Radio">
+          <div><h1>Artwork Tool</h1><span>B-Sides Radio</span></div>
+        </div>
+        <div class="status-dot">Live</div>
+      </div>
+
+      <section class="section">
+        <h2 class="section-title">Formato</h2>
+        <div class="segmented" role="tablist" aria-label="Formato social">
+          <button class="format-btn active" data-format="portrait" type="button"><strong>4:5</strong><small>1080 × 1350</small></button>
+          <button class="format-btn" data-format="square" type="button"><strong>1:1</strong><small>1080 × 1080</small></button>
+          <button class="format-btn" data-format="story" type="button"><strong>Story</strong><small>1080 × 1920</small></button>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Contenuti</h2>
+        <div class="field"><label for="artist">Nome artista</label><input class="text-input" id="artist" maxlength="42" value="Nome Artista"></div>
+        <div class="field"><label for="showTitle">Show title</label><input class="text-input" id="showTitle" maxlength="52" value="Show Title"></div>
+        <div class="field"><label for="genres">Generi</label><input class="text-input" id="genres" maxlength="54" value="Techno/Electro/House"></div>
+        <div class="field"><label for="time">Time</label><input class="text-input" id="time" maxlength="54" value="Lunedì 10 | 00:00–00:00"></div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Immagine</h2>
+        <label class="upload" id="uploadZone">
+          <input id="imageFile" type="file" accept="image/png,image/jpeg,image/gif">
+          <span><span class="upload-icon">＋</span><strong>Carica o trascina un’immagine</strong><small>PNG, JPG o GIF</small></span>
+        </label>
+        <div class="file-meta" id="fileMeta">Nessuna immagine caricata</div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Inquadratura <button class="btn ghost" id="resetImage" type="button">Ripristina</button></h2>
+        <div class="range">
+          <div class="range-head"><label for="zoom">Scala</label><span class="range-value" id="zoomValue">100%</span></div>
+          <input id="zoom" type="range" min="25" max="400" value="100">
+        </div>
+        <div class="row">
+          <div class="range">
+            <div class="range-head"><label for="posX">X</label><span class="range-value" id="posXValue">0</span></div>
+            <input id="posX" type="range" min="-1080" max="1080" value="0">
+          </div>
+          <div class="range">
+            <div class="range-head"><label for="posY">Y</label><span class="range-value" id="posYValue">0</span></div>
+            <input id="posY" type="range" min="-1920" max="1920" value="0">
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Colore elementi</h2>
+        <div class="color-wrap" id="colorWrap">
+          <input id="elementColor" type="color" value="#ffffff" aria-label="Colore testi ed elementi">
+          <span class="color-code" id="colorCode">#FFFFFF</span>
+        </div>
+        <p class="disabled-note" id="colorNote">Nel formato 4:5 la palette bianco/nero resta fissa come nel template originale.</p>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Esporta</h2>
+        <div class="export-grid">
+          <button class="btn primary" id="downloadPng" type="button">Scarica PNG</button>
+          <button class="btn" id="downloadJpg" type="button">Scarica JPG</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div class="format-label" id="formatLabel">Post verticale <small>1080 × 1350 px</small></div>
+        <div class="hint">Trascina la foto · <kbd>rotellina</kbd> per scalare</div>
+      </header>
+      <div class="stage-wrap" id="stageWrap">
+        <div class="canvas-shell" id="canvasShell"><canvas id="artboard" width="1080" height="1350" aria-label="Anteprima artwork B-Sides Radio"></canvas></div>
+      </div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('artboard');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const $ = (id) => document.getElementById(id);
+      const LOGO_DATA_URI = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTQ5IiBoZWlnaHQ9IjE0OSIgdmlld0JveD0iMCAwIDE0OSAxNDkiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xMjEuNDA5IDBDMTMyLjU0NCAxMS4xMzI3IDEzNy44NjcgMTYuNDI1NSAxNDkuMDAyIDI3LjU2MDVWNjAuNTg1TDEyMS41NjEgNzQuNUwxNDkuMDAyIDg4LjI5NjlWMTIxLjQwNkMxMzguMjI2IDEzMi4xODIgMTMyLjE4NSAxMzguMjI0IDEyMS40MDkgMTQ5SDI3LjU5NTdMMCAxMjEuNDA0VjBIMTIxLjQwOVpNODkuMTgyNiAzOC42MzE4QzgyLjU0ODggMzguNjMxOCA3OC44NTQ1IDQyLjQ3NCA3OC44NTQ1IDQ5LjM0ODZDNzguODU0NSA1Ni4yMjMzIDgyLjU0ODggNjAuMDY1NCA4OS4xODI2IDYwLjA2NTRDOTUuODE2MiA2MC4wNjUzIDk5LjUwOTggNTYuMjIzMiA5OS41MDk4IDQ5LjM0ODZDOTkuNTA5NyA0Mi40NzQxIDk1LjgxNjEgMzguNjMyIDg5LjE4MjYgMzguNjMxOFpNMTEuMDM4MSA1OS44NTU1SDE2LjI5M1Y1Mi43NzA1SDE5LjE3MzhMMjMuMzE2NCA1OS44NTU1SDI4Ljc1TDI4Ljg4NDggNTkuNDk3MUwyOS4xMTEzIDU5Ljg1NTVIMzMuODUzNUwzNS4zODQ4IDU1LjU5MjhINDQuMjQwMkw0NS43NDIyIDU5Ljg1NTVINTAuOTk3MUw0My4zMTI1IDM4LjgzOThIMzYuNTU3NkwyOC44ODQ4IDU5LjQ5NDFMMjMuNzA4IDUxLjI5NjlDMjYuMzUwNiA1MC40NTYyIDI3LjkxMiA0OC4zMjYzIDI3LjkxMjEgNDUuNDczNkMyNy45MTIxIDQxLjM5MjcgMjQuNzI4NSAzOC44Mzk4IDE5LjYyNSAzOC44Mzk4SDExLjAzODFWNTkuODU1NVpNNTEuOTg2MyA1OS44NTU1SDU5Ljk0MjRWNTkuODUzNUM2Ni42MDY4IDU5Ljg1MzUgNzAuNzgwMSA1NS44MDA4IDcwLjc4MDMgNDkuMzQ2N0M3MC43ODAzIDQyLjg5MjMgNjYuNjA2OSAzOC44Mzk4IDU5Ljk0MjQgMzguODM5OEg1MS45ODYzVjU5Ljg1NTVaTTcyLjEyODkgNTkuODU1NUg3Ny4zODM4VjM4LjgzOThINzIuMTI4OVY1OS44NTU1Wk01OS45NDI0IDQyLjg5MTZDNjMuMjc0NiA0Mi44OTE2IDY1LjM3NyA0NS41NjM0IDY1LjM3NyA0OS4zNDY3QzY1LjM3NjggNTMuMTI5OCA2My4yNzQ1IDU1LjgwMDggNTkuOTQyNCA1NS44MDA4SDU3LjI0MTJWNDIuODkxNkg1OS45NDI0Wk04OS4xODI2IDQyLjk4MzRDOTIuMzM1MSA0Mi45ODM2IDk0LjEwNjQgNDUuMjY1NSA5NC4xMDY0IDQ5LjM0ODZDOTQuMTA2NCA1My40MzE2IDkyLjMzNTEgNTUuNzEyNyA4OS4xODI2IDU1LjcxMjlDODYuMDI5OSA1NS43MTI5IDg0LjI1NzkgNTMuNDMxOCA4NC4yNTc4IDQ5LjM0ODZDODQuMjU3OCA0NS4yNjU0IDg2LjAyOTggNDIuOTgzNCA4OS4xODI2IDQyLjk4MzRaTTQyLjgzMDEgNTEuNTRIMzYuODI1MkwzOS44NTc0IDQzLjAxMjdMNDIuODMwMSA1MS41NFpNMTguNzIyNyA0Mi44OTE2QzIxLjM5NiA0Mi44OTE2IDIyLjUwNTggNDQuMDAxOCAyMi41MDU5IDQ1LjgwMzdDMjIuNTA1OSA0Ny42MDU2IDIxLjM5MzcgNDguNzE1OCAxOC43MjI3IDQ4LjcxNThIMTYuMjlWNDIuODkxNkgxOC43MjI3Wk0xMTIuMTk4IDEwLjc3MTVDMTA2Ljg2NCAxMC43NzE2IDEwNC4xMTcgMTMuODkxNiAxMDQuMTE3IDE3LjIwMDJDMTA0LjExNyAyMC41MDg0IDEwNi4wNTEgMjEuOTExMSAxMDkuMjM0IDIzLjAzNTJMMTEzLjI5MiAyNC40NzE3QzExNS4wNCAyNS4wOTUxIDExNS45NDQgMjUuNTMyIDExNS45NDQgMjYuNzgxMkMxMTUuOTQ0IDI4LjI3ODMgMTE0LjU3MiAyOC44NDA4IDExMy4xMDUgMjguODQwOEMxMTEuMDE1IDI4Ljg0MDggMTA5LjIzNSAyNy42ODUxIDEwOC41ODEgMjUuMTU4MkwxMDMuNDAxIDI2LjI1QzEwNC4zNjcgMzAuNjgwMSAxMDguNjExIDMzLjA1MDYgMTEyLjk0OSAzMy4wNTA4QzExOS4wNjYgMzMuMDUwOCAxMjEuMjUxIDI5Ljc0MjUgMTIxLjI1MSAyNi4zNDE4QzEyMS4yNTEgMjIuOTQxMSAxMTguNzI0IDIxLjE2MyAxMTUuODIxIDIwLjE2NDFMMTExLjc5NyAxOC43OTJDMTEwLjQyNSAxOC4zMjIxIDEwOS40MjYgMTcuNzU5NyAxMDkuNDI2IDE2Ljc5MzlDMTA5LjQyNiAxNS44MjggMTEwLjI2OSAxNC45ODQ0IDExMS45NTMgMTQuOTg0NEMxMTQuMDExIDE0Ljk4NDQgMTE1LjUzOCAxNi4wNDYyIDExNi4wNyAxOC4wMDg4TDEyMS40MDQgMTYuOTE4OUMxMjAuMjggMTMuMjk4NiAxMTcuMjIxIDEwLjc3MTUgMTEyLjE5OCAxMC43NzE1Wk00OC4zODc3IDEwLjc3MTVDNDMuMDUyOCAxMC43NzE1IDQwLjMwNTcgMTMuODkxNiA0MC4zMDU3IDE3LjIwMDJDNDAuMzA1OCAyMC41MDg2IDQyLjI0MDUgMjEuOTExMSA0NS40MjM4IDIzLjAzNTJMNDkuNDgwNSAyNC40NzE3TDQ5LjQ3ODUgMjQuNDY4OEM1MS4yMjYgMjUuMDkyMiA1Mi4xMzA3IDI1LjUyOTMgNTIuMTMwOSAyNi43NzgzQzUyLjEzMDkgMjguMjc1NiA1MC43NTg1IDI4LjgzNzkgNDkuMjkyIDI4LjgzNzlDNDcuMjAyIDI4LjgzNzkgNDUuNDIwOCAyNy42ODMyIDQ0Ljc2NjYgMjUuMTU2MkwzOS41ODc5IDI2LjI0NzFDNDAuNTUzOCAzMC42Nzc0IDQ0Ljc5NzUgMzMuMDQ4NyA0OS4xMzU3IDMzLjA0ODhDNTUuMjUyMSAzMy4wNDg4IDU3LjQzNzMgMjkuNzQwNCA1Ny40Mzc1IDI2LjMzOThDNTcuNDM3NSAyMi45MzkxIDU0LjkxMDMgMjEuMTYwMSA1Mi4wMDc4IDIwLjE2MTFMNDcuOTgzNCAxOC43ODkxQzQ2LjYxMTQgMTguMzE5MSA0NS42MTIzIDE3Ljc1NjkgNDUuNjEyMyAxNi43OTFDNDUuNjEyNSAxNS44MjUyIDQ2LjQ1NiAxNC45ODI0IDQ4LjEzOTYgMTQuOTgyNEM1MC4xOTg4IDE0Ljk4MjUgNTEuNzI2NCAxNi4wNDUxIDUyLjI1NzggMTguMDA5OEw1Ny41OTI4IDE2LjkxODlDNTYuNDY4NyAxMy4yOTg2IDUzLjQxMDcgMTAuNzcxNiA0OC4zODc3IDEwLjc3MTVaTTY2Ljk4NzMgMzIuODM1OUg3NS4yNTc4QzgyLjE4NDMgMzIuODM1OSA4Ni41MjMzIDI4LjYyMzIgODYuNTIzNCAyMS45MTQxQzg2LjUyMzQgMTUuMjA0NyA4Mi4xODQ1IDEwLjk5MTIgNzUuMjU3OCAxMC45OTEySDY2Ljk4NzNWMzIuODM1OVpNODcuOTIzOCAzMi44MzU5SDEwMi45MzRWMjguNjIzSDkzLjM4NTdWMjMuNzU1OUgxMDEuMzQyVjE5LjU0M0g5My4zODU3VjE1LjIwNDFIMTAyLjkzNFYxMC45OTEySDg3LjkyMzhWMzIuODM1OVpNMTEuMDQxIDMyLjgzNEgyMC4zNzExQzI1LjcwNiAzMi44MzQgMjkuMDQ1OSAzMC4zMDY3IDI5LjA0NTkgMjYuNDA1M0MyOS4wNDU4IDIzLjQwODUgMjcuMjAzNSAyMS41MzgyIDI0LjI3MDUgMjEuMDA2OEMyNi4zOTEyIDIwLjI4ODkgMjcuODI3MSAxOC4zODU1IDI3LjgyNzEgMTYuMTM5NkMyNy44MjcxIDEyLjg5NDggMjUuMjM2IDEwLjk5MTIgMjAuMzk5NCAxMC45OTEySDExLjA0MVYzMi44MzRaTTU5LjAzMTIgMzIuODM0SDY0LjQ5MTJWMTAuOTkxMkg1OS4wMzEyVjMyLjgzNFpNMjAuNjc4NyAyMy42Mjc5QzIyLjM2NDggMjMuNjI4IDIzLjQyNDggMjQuNTk3MSAyMy40MjQ4IDI2LjEyNUMyMy40MjQ2IDI3LjY1MjcgMjIuMzYyMyAyOC42MjEgMjAuNjc4NyAyOC42MjExSDE2LjQ5NjFWMjMuNjI3OUgyMC42Nzg3Wk03NS4yNTU5IDE1LjIwMjFDNzguNzIwMyAxNS4yMDIyIDgwLjkwNDMgMTcuOTc5MSA4MC45MDQzIDIxLjkxMTFDODAuOTA0MyAyNS44NDMyIDc4LjcyMDMgMjguNjIgNzUuMjU1OSAyOC42MjAxSDcyLjQ0NzNWMTUuMjAyMUg3NS4yNTU5Wk0yOS41NDIgMjUuODc3SDM5LjQ2NDhWMjEuODE5M0gyOS41NDJWMjUuODc3Wk0yMC4wNTQ3IDE1LjIwNDFDMjEuNTg1IDE1LjIwNDEgMjIuNTIwNSAxNi4wMTQ1IDIyLjUyMDUgMTcuMzI1MlYxNy4zMjcxQzIyLjUyMDUgMTguNjk5MyAyMS41ODI3IDE5LjU3MzIgMjAuMDU0NyAxOS41NzMySDE2LjQ5OFYxNS4yMDQxSDIwLjA1NDdaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K';
+      const SOCIALS_DATA_URI = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTg3IiBoZWlnaHQ9IjI0IiB2aWV3Qm94PSIwIDAgMTg3IDI0IiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cGF0aCBkPSJNNy4xMDY5NyAxLjI5MTk5QzcuNDE5NjYgMi44OTYxNiA3Ljc5MTgyIDQuNTQ5MDcgOC4xMzEzOCA2LjE1MTM3TDEwLjA2NSAxNS4yNzU0QzEwLjM4OTMgMTYuODA1OCAxMC43NTgzIDE4LjQxMjYgMTEuMDQ1NCAxOS45NDM0TDExLjk3NDIgMTkuOTQ4MkMxMi4xNDk2IDE5LjA1MDYgMTIuMzU1NyAxOC4xNTY5IDEyLjUzOTYgMTcuMjYwN0MxMy42MzIzIDExLjkzNDcgMTQuODQ4MSA2LjYyMzEgMTUuOTE1NiAxLjI5Mjk3TDIzLjAyNjkgMS4yOTE5OUwyMy4wMjQgMjAuODU0NUwxOS40MjkyIDIwLjg1NjRMMTkuNDMxMiA5LjY2Nzk3QzE5LjQzMTIgNy45OTE4MiAxOS40MDgyIDYuMjUxMTkgMTkuNDQxOSA0LjU3OTFDMTkuNTYzMiAzLjkzOTUxIDE5LjkwOTIgMi44Njc0NSAyMC4wOTYyIDIuMjA0MUMxOS43MTA1IDIuMjAxODUgMTkuMzI0NyAyLjIwMTM2IDE4LjkzOSAyLjIwMzEyQzE3LjY1NTcgOC40MDkwNCAxNi4xNDYgMTQuNjQyOSAxNC44MzM1IDIwLjg1NDVDMTIuNzA4MSAyMC44OTYxIDEwLjM1MTUgMjAuODczIDguMjE5MjggMjAuODUzNUM3LjkwMTU5IDE5LjI5OCA3LjUyMjc3IDE3LjY5MjcgNy4xNzcyOCAxNi4xMzg3TDUuMjQ1NjQgNy40NTUwOEM0Ljg3NzExIDUuNzk4ODIgNC4zOTQwMSAzLjg1MTIxIDQuMDkzMyAyLjIwNDFDMy43MjAwMyAyLjE5NjA4IDMuMzMxMTMgMi4yMDI0OCAyLjk1NjU4IDIuMjAzMTJDMy4xMzI0MiAyLjg4MTc1IDMuNDUwMjQgMy44NjI5IDMuNTYyMDUgNC41MjA1MUMzLjYyMDU1IDQuODY1IDMuNTk0NjkgNi4wNDc1IDMuNTk0MjggNi40NDUzMUwzLjU5MDM3IDkuNzY3NThMMy41OTUyNSAyMC44NTI1QzIuNDM0MTcgMjAuODgwNyAxLjE4MTUgMjAuODU3NyAwLjAxMzIyMDcgMjAuODU4NEMtMC4wMTQ3NzA5IDE4LjY3NjQgMC4wMTA0MDM2IDE2LjQzNTggMC4wMTAyOTEgMTQuMjVWMS4yOTAwNEw3LjEwNjk3IDEuMjkxOTlaTTY5LjE2MjYgMS4zODM3OUM2OS4yMDM1IDIuNjkyNTQgNjkuMTcxIDQuMTc1NzYgNjkuMTc0NCA1LjUwMjkzQzY2LjU1MTMgNy4yOTAwNCA2My44NzQgOS4yMzU3NiA2MS4yNzAxIDExLjA3MzJDNjMuNTgzOCAxMi42NDggNjUuODQzMSAxNC4zMzY3IDY4LjE0OSAxNS45MjU4QzY4LjQ4OTMgMTYuMTYwMyA2OC44MTggMTYuNDEwNCA2OS4xNjg1IDE2LjYyOTlDNjkuMTY5MiAxNy4wODcgNjkuMjA2OSAyMC41ODQ3IDY5LjEyMzYgMjAuNzMxNEw1OS44NDYyIDE0LjA3NzFDNTkuNTE4NyAxNC4wNjY3IDU5LjE3NjIgMTQuMDczMyA1OC44NDcyIDE0LjA3NTJMNDkuNTQ0NSAyMC43Njk1QzQ5LjU2NDQgMTkuNDU5MiA0OS41NzQ5IDE3Ljk2MDIgNDkuNTQxNSAxNi42NTQzTDU0LjgwMDMgMTIuOTI4N0w1Ni41MTkxIDExLjcxNDhDNTYuNzYzMSAxMS41NDIyIDU3LjIwMDEgMTEuMjUxMyA1Ny40MDM4IDExLjA2NzRDNTYuNjQzOCAxMC40NzQ3IDU1LjU0MTIgOS43NDA2NyA1NC43MzM5IDkuMTY4OTVMNDkuNTQ0NSA1LjQ5MjE5QzQ5LjU2NTkgNC4xNTg5OSA0OS41MDY3IDIuNzEzMjggNDkuNTYzIDEuMzk4NDRDNTAuNTk3OCAyLjA5MDI3IDUxLjc2ODUgMi45ODE1OCA1Mi43OTM1IDMuNzIyNjZMNTguODUwMSA4LjEwNTQ3TDU5LjgzNDUgOC4xMTAzNUM2Mi45MDI2IDUuODQ5MjEgNjYuMDY4NiAzLjYyMTg5IDY5LjE2MjYgMS4zODM3OVpNNDYuNDk1NiA5LjI5MTAyTDQ2LjQ5NjYgMTIuODU0NUwyNi44MjI4IDEyLjg1NTVWOS4yODcxMUw0Ni40OTU2IDkuMjkxMDJaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBkPSJNOTYuMDMzOSA1LjY4MTY0Qzk2LjQyOTYgNS42MzY3MyA5Ni41Njc5IDUuODcxNTIgOTYuNTgzNyA2LjIyOTQ5Qzk2LjYwODkgNi44MDMwOCA5Ni42MzIxIDcuMzc3NSA5Ni42NTYgNy45NTExN0w5Ni44MDY0IDExLjczMDVMOTYuOTMyNCAxNC43NjM3Qzk2Ljk1ODMgMTUuMzU5NSA5Ni45OTg3IDE2LjAxMDUgOTYuOTk2OCAxNi42MDE2Qzk2Ljk5NTcgMTYuOTYgOTYuOTM3NyAxNy40OTYxIDk2LjkwODkgMTcuODY3Mkw5Ni43MzEyIDIwLjExNzJMOTYuNjQwNCAyMS4zNTY0Qzk2LjYxMTUgMjEuNzU5MSA5Ni42NjQxIDIyLjI3MDggOTYuMjk2NiAyMi41Qzk1Ljg2MDcgMjIuNTY2MiA5NS43Mjk5IDIyLjM4NDMgOTUuNzAwOSAyMS45NzQ2Qzk1LjU3OCAyMC4xNzk1IDk1LjQzNzIgMTguMzgyMyA5NS4zMzY3IDE2LjU4NTlDOTUuMzE2MiAxNi4yMjA2IDk1LjM2MzEgMTUuNzEzMSA5NS4zNzU3IDE1LjMzNjlMOTUuNDcwNSAxMi43Mjg1TDk1LjY1MDEgNy43MjM2M0M5NS42NzEzIDcuMTkzNDYgOTUuNjc1MSA2LjY2MDQ1IDk1LjcxMTcgNi4xMzA4NUM5NS43Mjk3IDUuODY4OTMgOTUuNzk1MyA1Ljc4MjI5IDk2LjAzMzkgNS42ODE2NFpNMTEzLjg0NiAwLjEyMjA2NkMxMTYuODA0IC0wLjIwNTkyOSAxMTkuNzcgMC42NTUyMzMgMTIyLjA5MiAyLjUxNjZDMTI0LjU1MyA0LjQ4MzEgMTI1LjkxOCA3LjE2NTYyIDEyNi4yNjIgMTAuMjcxNUMxMjYuNDc4IDEwLjE5NjggMTI2LjY5NiAxMC4xMjQ5IDEyNi45MTQgMTAuMDU3NkMxMjguNTIzIDkuNTc3MzQgMTMwLjI1OCA5Ljc1NTcyIDEzMS43MzUgMTAuNTUzN0MxMzMuMzAyIDExLjQwNTkgMTM0LjQ5IDEyLjg5MTYgMTM0Ljg5OCAxNC42Mzc3QzEzNC45NjQgMTQuOTIxNSAxMzUuMDAxIDE1LjI0MDYgMTM1LjA4OCAxNS41MTU2VjE2LjgzM0MxMzUuMDIzIDE2Ljk3MiAxMzQuOTQ4IDE3LjUwOTIgMTM0LjkwMSAxNy42OTI0QzEzNC43MTQgMTguNDIzIDEzNC40MjYgMTkuMDYxMyAxMzQuMDA2IDE5LjY4NDZDMTMzLjA1NSAyMS4wOTA0IDEzMS41ODYgMjIuMDYyMSAxMjkuOTIxIDIyLjM4NjdDMTI5LjAyOSAyMi41NTQ3IDEyNy42OSAyMi41MDI1IDEyNi43NDkgMjIuNTAxOUgxMTQuNzk0TDExMi41MzYgMjIuNTAxQzExMi4xMDcgMjIuNTAyMiAxMTEuNjggMjIuNTA5MyAxMTEuMjUgMjIuNTAxOUMxMTAuODQ2IDIyLjQ5NTEgMTEwLjQ1OSAyMi4zMTAxIDExMC40MTcgMjEuODY1MkMxMTAuMzg5IDIxLjU2NjcgMTEwLjM5NSAyMS4yNjE0IDExMC4zOTUgMjAuOTYwOUwxMTAuMzk2IDE5LjQzNjVMMTEwLjM5MyAxNC41NzIzTDExMC4zOTggNS45NjE5MUMxMTAuMzk4IDQuNTIzMDggMTEwLjM4OCAzLjA3NjM0IDExMC4zOTcgMS42Mzc2OUMxMTAuMzk4IDEuNDkwNDQgMTEwLjQzOCAxLjE4ODY4IDExMC41NDIgMS4wOTk2QzExMS4xNjkgMC41NjE3MDcgMTEzLjA4NyAwLjIwNjYzIDExMy44NDYgMC4xMjIwNjZaTTEwNi43NDQgMi44MDY2NEMxMDcuMDUgMi43NzM0NSAxMDcuMzQ1IDIuODMyODkgMTA3LjQ5OSAzLjEzNjcxQzEwNy41NzIgMy4yODE1IDEwNy41ODQgMy41MzIzNSAxMDcuNTg5IDMuNjk2MjhDMTA3LjYwOSA0LjQwODc3IDEwNy42MTEgNS4xMjIxNCAxMDcuNjI2IDUuODM0OTZMMTA3LjcyNSAxMC41ODRMMTA3LjgxNCAxNC42MDQ1QzEwNy44MjggMTUuMjI2NyAxMDcuODcxIDE1Ljg5ODMgMTA3Ljg1NyAxNi41MTQ2QzEwNy44MzcgMTcuNDM2NSAxMDcuNzQ4IDE4LjM3MDMgMTA3LjcxMyAxOS4yOTM5QzEwNy42ODEgMjAuMTI0MyAxMDcuNjIzIDIwLjk1OTkgMTA3LjU4IDIxLjc5QzEwNy41NTUgMjIuMTUzMSAxMDcuNDIyIDIyLjM0OTMgMTA3LjA5MiAyMi40OTAyQzEwNi44MDggMjIuNTQ1MyAxMDYuMzgzIDIyLjM5MDMgMTA2LjMzMiAyMi4xNTA0QzEwNi4xOTUgMjEuNTEzMiAxMDYuMjA1IDIwLjQ0NzQgMTA2LjE3MSAxOS44MjMyTDEwNi4wODEgMTcuOTE4QzEwNi4wNiAxNy40OTc3IDEwNi4wMjUgMTcuMDI2NiAxMDYuMDIxIDE2LjYxMDNDMTA2LjAxNCAxNS43NTc4IDEwNi4wNTMgMTQuODk1NSAxMDYuMDY5IDE0LjA0M0MxMDYuMDkyIDEyLjMwOSAxMDYuMTI0IDEwLjU3NTIgMTA2LjE2OCA4Ljg0MTc5TDEwNi4yMjEgNS43MjM2M0MxMDYuMjM1IDQuOTE0MjggMTA2LjIxNCAzLjk5NzQ4IDEwNi4zMTkgMy4xOTE0QzEwNi4zNDEgMy4wMjE2OCAxMDYuNTk0IDIuODY3NjUgMTA2Ljc0NCAyLjgwNjY0Wk0xMDQuNjgzIDQuOTI3NzNDMTA0Ljc5MiA0LjkyOTcgMTA0LjkwMyA0Ljk0MTk2IDEwNS4wMDEgNC45ODkyNUMxMDUuMzMzIDUuMTUwNTIgMTA1LjM0NSA1LjQxNDk1IDEwNS4zNTkgNS43NDQxNEMxMDUuMzgyIDYuMjk2NzQgMTA1LjM4NiA2Ljg0ODQ0IDEwNS40IDcuNDAwMzlDMTA1LjQzOSA4LjU4MjQ4IDEwNS40NzIgOS43NjQ4OSAxMDUuNDk5IDEwLjk0NzNMMTA1LjYwMyAxNC42ODg1QzEwNS42MTkgMTUuMjY5NyAxMDUuNjcgMTUuOTQ0NCAxMDUuNjQ5IDE2LjUxODZDMTA1LjU4NSAxOC4yOTkxIDEwNS40NDEgMjAuMDgzMiAxMDUuMzUyIDIxLjg2MzNDMTA1LjMzNSAyMi4yMDI2IDEwNS4xNDQgMjIuNDA2MyAxMDQuODI5IDIyLjQ5OUMxMDQuNTAzIDIyLjUwNTUgMTA0LjQxOCAyMi40MzY1IDEwNC4xOTcgMjIuMjFDMTA0LjE5MSAyMi4xODg3IDEwNC4xODUgMjIuMTY3MiAxMDQuMTggMjIuMTQ1NUMxMDQuMDk4IDIxLjgwNjEgMTA0LjA0OCAyMC41Njg1IDEwNC4wMzYgMjAuMTU3MkMxMDQuMDAyIDE4Ljk5OSAxMDMuODc0IDE3Ljc0ODggMTAzLjg2MyAxNi42MDM1QzEwMy44NTMgMTUuNTQwOCAxMDMuOTA4IDE0LjM1MDUgMTAzLjkzNyAxMy4yODIyQzEwMy45NjQgMTEuOTE5MyAxMDMuOTk3IDEwLjU1NjEgMTA0LjAzOSA5LjE5MzM1QzEwNC4wNzggOC4wMTU3NCAxMDQuMDc5IDYuODI5MTEgMTA0LjEyMyA1LjY1MTM2QzEwNC4xMzggNS4yMzI0MiAxMDQuMjUyIDUuMDE1NzYgMTA0LjY4MyA0LjkyNzczWk0xMDAuMzg2IDQuMjk2ODdDMTAwLjU4MSA0LjMxMjU2IDEwMC44NzUgNC40MDc2MyAxMDAuOTEzIDQuNjM2NzFDMTAwLjk3IDQuOTg1NTggMTAwLjk2NSA1LjM4OTY4IDEwMC45NzcgNS43NDcwN0MxMDEuMDA4IDYuNjEzNzQgMTAxLjAzNCA3LjQ4MDY1IDEwMS4wNTQgOC4zNDc2NUwxMDEuMjM5IDE0LjExNTJDMTAxLjI2OSAxNS4yMDY4IDEwMS4zNDMgMTYuMjk0NyAxMDEuMjYgMTcuMzg0OEMxMDEuMiAxOC4xOTEzIDEwMS4xNTMgMTkuMDAxMyAxMDEuMDk2IDE5LjgwODZMMTAwLjk5NiAyMS4yNzE1QzEwMC45NjIgMjEuNzYzOCAxMDEuMDUyIDIyLjMzNzEgMTAwLjQ4NSAyMi40OTcxQzk5Ljc4MjEgMjIuNTE4NSA5OS44Nzk5IDIxLjcxMDIgOTkuODUxMyAyMS4yMDMxTDk5Ljc3NzEgMTkuOTMyNkM5OS43MTUgMTguODk2NyA5OS42NDQ4IDE3Ljg2IDk5LjU5MTYgMTYuODIzMkM5OS41NjMzIDE2LjI3MjEgOTkuNjA0NCAxNS42Njk1IDk5LjYxNjkgMTUuMTEyM0w5OS43MjM0IDExLjIxOTdMOTkuODI1OSA3LjU1NDY4Qzk5Ljg0NjQgNi42ODEyIDk5Ljg1OTMgNS44MDYxMSA5OS45MDIxIDQuOTMzNTlDOTkuOTIwMiA0LjU2NjU0IDk5Ljk5MTUgNC4zNjYxOSAxMDAuMzg2IDQuMjk2ODdaTTEwMi41MjUgNC41NTA3OEMxMDIuNjg2IDQuNTU3MDEgMTAzLjAyNyA0LjY2MjE1IDEwMy4wNjYgNC44MjkxQzEwMy4yMDUgNS40MzIyOCAxMDMuMTcgNi4xNTI2OSAxMDMuMTg4IDYuNzgxMjVDMTAzLjIzIDcuOTY5IDEwMy4yNjQgOS4xNTc1NCAxMDMuMjkyIDEwLjM0NTdMMTAzLjQwNCAxNC4xMjVDMTAzLjQzMSAxNC45NzczIDEwMy41MDIgMTUuOTQ5MiAxMDMuNDYzIDE2Ljc5MzlDMTAzLjM4NCAxOC40ODY2IDEwMy4yMzYgMjAuMTg0NiAxMDMuMTQzIDIxLjg3NjlDMTAzLjEyNSAyMi4yMDcxIDEwMi45NjYgMjIuMzc0NSAxMDIuNjcyIDIyLjQ5MTJDMTAyLjYzOSAyMi40OTM1IDEwMi42MDcgMjIuNDkzOSAxMDIuNTc1IDIyLjQ5MzJDMTAyLjMzNSAyMi40ODk0IDEwMi4yMjEgMjIuMzc3NiAxMDIuMDY4IDIyLjIxNThDMTAxLjk0OCAyMS42OTkxIDEwMS45MjQgMjAuNDU3NyAxMDEuODkgMTkuODYyM0MxMDEuODI5IDE4Ljc4ODkgMTAxLjc0OSAxNy42NTkzIDEwMS43MTYgMTYuNTg2OUMxMDEuNjk5IDE2LjA0MiAxMDEuNzQyIDE1LjI1NDcgMTAxLjc1NSAxNC42Nzk3TDEwMS44NjYgMTAuMzgwOUwxMDEuOTU0IDcuMDQxOTlDMTAxLjk2OCA2LjQxNjg2IDEwMS45OCA1Ljc4OTczIDEwMi4wMDMgNS4xNjUwM0MxMDIuMDE2IDQuODA2MDYgMTAyLjE4MyA0LjYxNzg5IDEwMi41MjUgNC41NTA3OFpNOTguMjExNyA0LjcyNTU4Qzk4LjcwODggNC43MzA0OCA5OC43NjE5IDQuOTk3OTEgOTguNzgzIDUuNDIwODlDOTguODA5NCA1Ljk1MTUzIDk4LjgxNDcgNi40ODEwNyA5OC44MzI4IDcuMDExNzFMOTguOTYyNiAxMC42Njg5TDk5LjA4NDcgMTQuMTI2Qzk5LjExNDYgMTQuOTEzOSA5OS4xNDc0IDE1Ljc0MTYgOTkuMTU4OSAxNi41MjkzQzk5LjE2NDcgMTYuOTIzNCA5OS4wOTkyIDE3LjU0MzggOTkuMDY4MSAxNy45NTQxTDk4LjkxNzcgMjAuMDExN0M5OC44NjkxIDIwLjY4MjkgOTguODQwNCAyMS40NDA1IDk4Ljc0MzkgMjIuMTA3NEM5OC43MTc4IDIyLjI4NzggOTguNTgyMSAyMi4zNzg4IDk4LjQzNTMgMjIuNDY5N0M5OC4zMzU5IDIyLjQ4OTkgOTguMjQyOCAyMi40OTg1IDk4LjE0NDMgMjIuNDY2OEM5OC4wMjQ3IDIyLjQyODEgOTcuOTEzOCAyMi4zMzQyIDk3Ljg2NCAyMi4yMTc4Qzk3Ljc3MTcgMjIuMDAxNiA5Ny40Nzc3IDE3LjExMTUgOTcuNDcxNCAxNi41Njc0Qzk3LjQ2NTggMTYuMDc4MiA5Ny40OTIgMTUuNTg1MSA5Ny41MDU2IDE1LjA5NTdMOTcuNjAzMyAxMS45NjM5TDk3LjcyNDQgNy45OTEyMUM5Ny43NDk3IDcuMTI5NzkgOTcuNzgwMSA2LjI2NTU5IDk3LjgwODMgNS40MDQyOUM5Ny44MTEyIDUuMzE3ODcgOTcuODM0MyA1LjA0MDU3IDk3Ljg3MzggNC45NjU4MkM5Ny45NTUyIDQuODEyMyA5OC4wNjA2IDQuNzc0MDggOTguMjExNyA0LjcyNTU4Wk05My45NjA3IDcuNjUxMzZDOTQuMTE4NCA3LjY0Mzg5IDk0LjI1NDQgNy42NTA1MSA5NC4zNjY5IDcuNzY3NTdDOTQuNDMyNCA3LjgzNTY2IDk0LjQ2NzcgOC4xMjAyNCA5NC40NzQ0IDguMjE0ODRDOTQuNTEzNSA4Ljc2Nzc0IDk0LjUzOTMgOS4zMjE3NiA5NC41NjgxIDkuODc1TDk0LjcyMjQgMTIuNzc1NEw5NC44NTUyIDE1LjIzMTRDOTQuODkxOCAxNS45MjQ5IDk0LjkzNzEgMTYuNTIyMSA5NC44NzM4IDE3LjIxNThDOTQuODAxOSAxOC4wMDM0IDk0Ljc0MjQgMTguNzk1OSA5NC42NzY1IDE5LjU4NEw5NC41NTM1IDIxLjA5NjdDOTQuNTI5MSAyMS40MDg4IDk0LjUwOTcgMjEuNzMwOSA5NC40Njk1IDIyLjA0MUM5NC40NDEyIDIyLjI1ODggOTQuMzkyNSAyMi4zMzI2IDk0LjIxNzUgMjIuNDZDOTMuODY5IDIyLjU2MDkgOTMuNzEzOSAyMi4zNDQ2IDkzLjY4MjQgMjIuMDIyNUM5My41NDQ5IDIwLjYxNzYgOTMuNTA5MyAxOS4xNzk3IDkzLjM2NzkgMTcuNzc3M0M5My4yNTIxIDE2LjYyODUgOTMuMzIyMyAxNS42ODU0IDkzLjM3NjcgMTQuNTM5MUw5My41NTQ0IDEwLjgyMDNMOTMuNjM4NCA4Ljk3MTY4QzkzLjY1MzggOC42MzU5NCA5My42NTk0IDguMjYxNzQgOTMuNzEzNiA3LjkzMTY0QzkzLjczNzkgNy43ODM2MiA5My44NDE0IDcuNzI1NDYgOTMuOTYwNyA3LjY1MTM2Wk0xMDguOTA2IDEuNTcxMjhDMTA5LjMzMyAxLjQ5Nzc4IDEwOS43NjEgMS43MzczMiAxMDkuNzg2IDIuMTk0MzNDMTA5LjgzMiAzLjA0MTY1IDEwOS44MjkgMy44OTQ0MyAxMDkuODQ2IDQuNzQzMTZMMTA5Ljk0MSA5LjA5MDgyTDExMC4wNTUgMTQuMjg2MUMxMTAuMDc2IDE1LjI5NzQgMTEwLjEzOCAxNi4zMDc2IDExMC4wNjQgMTcuMzE2NEMxMTAuMDUgMTcuNTE4NSAxMTAuMDQgMTcuNzIyNSAxMTAuMDI3IDE3LjkyNDhMMTA5LjkgMTkuOTY0OEMxMDkuODYxIDIwLjU5NjIgMTA5Ljg2IDIxLjM3OTcgMTA5Ljc0NyAyMi4wMDFDMTA5LjcwOSAyMi4yMDk1IDEwOS40NzcgMjIuMzYxOCAxMDkuMjk2IDIyLjQ1N0MxMDguOTk1IDIyLjUxODggMTA4LjQ5IDIyLjM3MTUgMTA4LjQ0OCAyMi4wNDk4QzEwOC4yNzkgMjAuNzM4OSAxMDguMjg2IDE5LjM4MzQgMTA4LjE4NyAxOC4wNTk2QzEwOC4wNTQgMTYuMjc0NSAxMDguMTQ2IDE0LjQ1ODYgMTA4LjE4OCAxMi42Njg5TDEwOC4yODMgNy44NTc0MkwxMDguMzQ5IDQuMjY0NjRDMTA4LjM2MSAzLjYxMTI5IDEwOC4zNzIgMi45NTg1OSAxMDguMzk5IDIuMzA1NjZDMTA4LjQxNCAxLjkzODg5IDEwOC41NDMgMS42OTYwMSAxMDguOTA2IDEuNTcxMjhaTTkxLjg4NTUgMTAuOTkwMkM5Mi4wMTE4IDEwLjk4MzcgOTIuMTkxOCAxMC45OTU5IDkyLjI1NjYgMTEuMTEzM0M5Mi4zODM0IDExLjM0MzkgOTIuMzg4MyAxMS44MDE5IDkyLjQxMjggMTIuMDY1NEw5Mi41NDQ3IDEzLjQ4MTRDOTIuNjM1NCAxNC40NTk5IDkyLjczMjkgMTUuNDQ3MyA5Mi44MTAzIDE2LjQyNjhDOTIuODI1NCAxNi42MTgzIDkyLjgwMTQgMTYuODcwNiA5Mi43ODU5IDE3LjA2NTRMOTIuNDg1MSAyMC40OTMyQzkyLjQ0MDUgMjEuMDAxMyA5Mi4zOTc5IDIxLjUxMjEgOTIuMzQ0NSAyMi4wMTk1QzkyLjMyNjUgMjIuMTg5NCA5Mi4yODU2IDIyLjI4OTEgOTIuMTU1IDIyLjQwMDRDOTEuNzg1MiAyMi41MDc4IDkxLjY2OTkgMjIuMzE5NyA5MS42NDE0IDIxLjk4MjRDOTEuNTAwMyAyMC4zODM2IDkxLjM5OTEgMTguNzc5IDkxLjI2MjUgMTcuMTc5N0M5MS4yMDU0IDE2LjUxMTEgOTEuMjY0NyAxNS45NjA1IDkxLjMxOTEgMTUuMjk1OUw5MS40ODUxIDEzLjI3MzRMOTEuNTgzNyAxMi4wNzAzQzkxLjYwNSAxMS44MDIgOTEuNjE5OSAxMS40OTc4IDkxLjY3NTUgMTEuMjM1M0M5MS43MDM4IDExLjEwMjggOTEuNzc1NSAxMS4wNTQxIDkxLjg4NTUgMTAuOTkwMlpNODkuODA1NCAxMC42MzM4QzkwLjE0NSAxMC41ODQ0IDkwLjIxMjYgMTAuNzQyIDkwLjI0MSAxMS4wNDg4QzkwLjQwOTQgMTIuODcyMyA5MC41OTM4IDE0LjY5NzIgOTAuNzM3MSAxNi41MjI1QzkwLjc1NSAxNi43NTE0IDkwLjY5MjMgMTcuMTk3OSA5MC42Njk3IDE3LjQ0MDRMOTAuNTE4MyAxOS4wNDQ5TDkwLjMzODYgMjAuOTM5NEM5MC4zMDc2IDIxLjI2OTQgOTAuMjg1NSAyMi4wNiA5MC4wOTk0IDIyLjI5MzlDODkuNzE1OSAyMi40ODE0IDg5LjYzOTUgMjIuMTYwNyA4OS42MTMgMjEuODYyM0M4OS40NzE0IDIwLjI2NTcgODkuMzQ0MiAxOC42Njc0IDg5LjIwOTcgMTcuMDcwM0M4OS4xOTM0IDE2Ljg3NjUgODkuMTgzNSAxNi42NzQzIDg5LjE4NjMgMTYuNDc5NUM4OS4yNDU4IDE1LjQ0ODggODkuMzQ0NiAxNC40MTkgODkuNDI2NSAxMy4zODk2TDg5LjU0NTcgMTEuODQ3N0M4OS41Njk3IDExLjU0MDIgODkuNTg5NCAxMS4yMjM5IDg5LjYzMzUgMTAuOTE4OUM4OS42NTU1IDEwLjc2NzQgODkuNjg1NSAxMC43MTk1IDg5LjgwNTQgMTAuNjMzOFpNODcuNzgzOSAxMC44MTA1Qzg3Ljk2MyAxMC44MDk1IDg4LjEwNDMgMTAuODYzNyA4OC4xMzE2IDExLjA1ODZDODguMTcgMTEuMzM1NiA4OC4xOTM5IDExLjYyNDMgODguMjIxNCAxMS45MDIzTDg4LjM4MzUgMTMuNTE1Nkw4OC41NzY5IDE1LjQ0NjNDODguNjI3NyAxNS45NTg5IDg4LjcwMyAxNi40NjQ5IDg4LjY0NDMgMTYuOTc3NUM4OC42MjA1IDE3LjE4NTEgODguNjAyMiAxNy4zOTU3IDg4LjU4MDggMTcuNjAzNUw4OC40MDQxIDE5LjMwODZMODguMjM4IDIwLjkxNUM4OC4yMTAxIDIxLjE4OSA4OC4xODU2IDIxLjkyNTcgODguMDAzNyAyMi4xMDQ1Qzg3Ljg4MiAyMi4xMjYgODcuODAzNiAyMi4xMzgzIDg3LjY5OSAyMi4wNjI1Qzg3LjU4NTcgMjEuOTA4OSA4Ny41MjU3IDIwLjg1MjEgODcuNTAyNyAyMC41ODk4TDg3LjMzNDcgMTguNzYxN0w4Ny4yMDk3IDE3LjM5MjZDODcuMTg5NyAxNy4xNjk5IDg3LjE0MDkgMTYuNzEwOSA4Ny4xNTExIDE2LjQ5OEM4Ny4xNzA3IDE2LjA5NDYgODcuMjE3IDE1LjY0NjIgODcuMjUyNyAxNS4yNDEyTDg3LjQzNTMgMTMuMTU4Mkw4Ny41NTQ0IDExLjgwNjZDODcuNTc3OCAxMS41NDI2IDg3LjU5NjIgMTEuMjYwNSA4Ny42NDQzIDExQzg3LjY1OTggMTAuOTE1OCA4Ny43MjExIDEwLjg3IDg3Ljc4MzkgMTAuODEwNVpNODUuNzYxNSAxMS43MTQ4Qzg1Ljg5NTIgMTEuNzIxMiA4Ni4wMDY4IDExLjc0MjYgODYuMDM4OCAxMS44ODk2Qzg2LjA5NTcgMTIuMTUwMiA4Ni4xMjI3IDEyLjQxOSA4Ni4xNTYgMTIuNjgzNkw4Ni4zMjc5IDE0LjA1MThMODYuNTI0MiAxNS42MjNDODYuNTQxNyAxNS43NjM5IDg2LjYzMDEgMTYuNDIgODYuNjIzOCAxNi41MjI1Qzg2LjU4NTQgMTcuMTQgODYuNDc3OCAxNy44NTg5IDg2LjM5OTIgMTguNDc3NUw4Ni4xODkyIDIwLjEyNUM4Ni4xNTI1IDIwLjQxMTcgODYuMTAzNiAyMS4wNjE0IDg1Ljk2NzUgMjEuMjlDODUuODQ5NCAyMS4zMTE3IDg1LjgwMTYgMjEuMzI1NSA4NS43IDIxLjI1MzlDODUuNDY5NSAyMC44NTYyIDg1LjMxODMgMTcuNTg5MyA4NS4xNjM4IDE2LjkxMjFDODUuMDk3NiAxNi42MjE5IDg1LjIxOTEgMTUuNjgzMSA4NS4yNTg1IDE1LjMyNjJMODUuNDI5NCAxMy43NjE3Qzg1LjQ5NTQgMTMuMTU5IDg1LjU1MzIgMTIuNTEwMSA4NS42NTExIDExLjkxMDJDODUuNjYzMSAxMS44MzY4IDg1LjcxNDQgMTEuNzcxNCA4NS43NjE1IDExLjcxNDhaTTgzLjg0NTUgMTMuNTE2NkM4NC4wNjQ5IDEzLjQ1NDIgODQuMTM4NSAxMy42NzM3IDg0LjE2NjcgMTMuODQ2N0M4NC4yNDE3IDE0LjMwNyA4NC4zMDQzIDE0Ljc3MDIgODQuMzc5NiAxNS4yMzA1Qzg0LjQyMjUgMTUuNTM5MSA4NC41OTExIDE2LjM1NTEgODQuNTY2MiAxNi42Mjk5Qzg0LjUwMTMgMTcuMjQ3MyA4NC4zNzcxIDE3Ljg1NyA4NC4yODg4IDE4LjQ3MjdDODQuMjQyNiAxOC43OTQ5IDg0LjIwMTggMTkuMTgyNSA4NC4wOTA2IDE5LjQ4NTNDODQuMDQ3MSAxOS42MDM2IDgzLjg5NDYgMTkuNjEwMiA4My43OTM3IDE5LjUyODNDODMuNjI5OSAxOS4xNjc5IDgzLjU2MDkgMTcuOTYzNiA4My40NzgzIDE3LjUxMDdDODMuNDQyNyAxNy4zMTYgODMuNDQgMTcuMDYxMSA4My4zNDg0IDE2Ljg2OTFWMTYuMjIwN0M4My41ODA2IDE1Ljc5NSA4My41NzMzIDEzLjc0ODMgODMuODQ1NSAxMy41MTY2WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTE2Ny45OTYgMC4wMDU0ODQ3OEMxNzEuMjkzIC0wLjAyMDAyOTggMTc0LjU5IDAuMDQzNDc4NSAxNzcuODg0IDAuMTk1OTE0QzE3OC43NTEgMC4yMzgyNzYgMTc5LjYxNyAwLjI5MjgyNSAxODAuNDgyIDAuMzYwOTU0QzE4Mi4wMzIgMC40ODcwNzggMTgzLjQ1MyAwLjYxMzMwMSAxODQuNjIyIDEuNzYwMzdDMTg1LjAzNSAyLjE2MzczIDE4NS4zNiAyLjY0OTA2IDE4NS41NzQgMy4xODUxN0MxODUuNzY2IDMuNjcwODcgMTg1Ljg2MSA0LjE5NjI2IDE4NS45NTUgNC43MDg2MUMxODYuMTMgNS43MDA5MSAxODYuMjU0IDYuNzAxNTcgMTg2LjMyNSA3LjcwNjY2QzE4Ni40MDggOC42ODgyNyAxODYuNDU0IDkuNjcyNzkgMTg2LjQ2NCAxMC42NTc4QzE4Ni40ODUgMTMuMjQyOSAxODYuNDAyIDE1Ljc5NTkgMTg2IDE4LjM1N0MxODUuOTIxIDE4Ljg2MjQgMTg1LjgxNSAxOS41NSAxODUuNjQ3IDIwLjAyNUMxODUuNDQyIDIwLjU5MjMgMTg1LjExOCAyMS4xMDk3IDE4NC42OTcgMjEuNTQxNkMxODQuMjA5IDIyLjAyOTkgMTgzLjYxIDIyLjM5MzIgMTgyLjk1MiAyMi42MDIyQzE4Mi41OTQgMjIuNzEzNyAxODIuMTQ0IDIyLjc4NTMgMTgxLjc3MiAyMi44Mzk1QzE4MS4wMDUgMjIuOTQ1MSAxODAuMjM1IDIzLjAyMzQgMTc5LjQ2MyAyMy4wNzQ4QzE3Ni45NzMgMjMuMjM5MiAxNzQuNDggMjMuMzMzMiAxNzEuOTg1IDIzLjM1NjFDMTY4LjM0MiAyMy4zOTE1IDE2NC43IDIzLjMwOTggMTYxLjA2MyAyMy4xMTFDMTYwLjEyOSAyMy4wNjA5IDE1OS4xOTggMjIuOTg0NyAxNTguMjY5IDIyLjg4MzRDMTU3LjA1MSAyMi43NDQ1IDE1Ni4wMzMgMjIuNjA3MyAxNTUuMDc1IDIxLjc1ODRDMTU0LjE1MyAyMC45NDEyIDE1My44MjcgMjAuMDg4MSAxNTMuNjEgMTguOTEwOEMxNTMuMzA2IDE3LjI1MTEgMTUzLjE5NiAxNS42MDI3IDE1My4xMTcgMTMuOTIxNUMxNTMuMDEzIDExLjE4NTkgMTUzLjExMyA4LjQ0NTkzIDE1My40MTYgNS43MjUyMUMxNTMuNDg5IDUuMTIzOTYgMTUzLjY0MyA0LjAxNjU2IDE1My44MjkgMy40NDU5MUMxNTQuMDE2IDIuODgzNjQgMTU0LjMxOCAyLjM2NTkgMTU0LjcxNCAxLjkyNTQxQzE1NS4xNzcgMS40MjI0MiAxNTUuNzU4IDEuMDQzMTUgMTU2LjQwNSAwLjgyMjg2OEMxNTcuMDUxIDAuNjA1NDY2IDE1OC4yNiAwLjQ3ODA4OCAxNTguOTYxIDAuNDA1ODc1QzE2MC45NTIgMC4yMDA3MzMgMTYyLjk3NyAwLjEyNzUyOSAxNjQuOTc4IDAuMDU5MTk1N0MxNjUuODU4IDAuMDI5MTE3MyAxNjYuNzUyIDAuMDUxOTAwMiAxNjcuNjMzIDAuMDExMzQ0MkMxNjcuNzU0IDAuMDA3OTEyMzYgMTY3Ljg3NSAwLjAwNjM4NzA5IDE2Ny45OTYgMC4wMDU0ODQ3OFpNMTY2LjU0NCA2LjY3ODM0QzE2Ni41MzMgNy41ODY5NiAxNjYuNTQxIDguNTA4NjIgMTY2LjU0MSA5LjQxODU3VjE0LjM5NTFDMTY2LjU0MSAxNS4xNDUzIDE2Ni41NTEgMTUuOTIyMyAxNjYuNTQgMTYuNjcwNUMxNjcuMzAzIDE2LjI0NjkgMTY4LjA3MyAxNS43OTYxIDE2OC44MzEgMTUuMzYxTDE3Mi4wNTQgMTMuNTEwNEwxNzUuMjU5IDExLjY3MTVDMTczLjIyNiAxMC41MzMgMTcxLjE4MSA5LjMzMzk0IDE2OS4xNTcgOC4xNzI0OEwxNjcuNDA4IDcuMTY4NTdDMTY3LjIgNy4wNDg4MyAxNjYuNzQ1IDYuNzY3ODIgMTY2LjU0NCA2LjY3ODM0WiIgZmlsbD0iI0ZFRkVGRSIvPgo8L3N2Zz4K';
+      const brandLogoAsset = new Image();
+      const socialLogosAsset = new Image();
+      brandLogoAsset.onload = invalidate;
+      socialLogosAsset.onload = invalidate;
+      brandLogoAsset.src = LOGO_DATA_URI;
+      socialLogosAsset.src = SOCIALS_DATA_URI;
+      $('miniLogo').src = LOGO_DATA_URI;
+
+      const formats = {
+        portrait: { width: 1080, height: 1350, label: 'Post verticale', text: '1080 × 1350 px', color: '#ffffff', imageBox: { x: 0, y: 0, w: 1080, h: 1060 } },
+        square:   { width: 1080, height: 1080, label: 'Post quadrato', text: '1080 × 1080 px', color: '#ffffff', imageBox: { x: 0, y: 0, w: 1080, h: 1080 } },
+        story:    { width: 1080, height: 1920, label: 'Instagram Story', text: '1080 × 1920 px', color: '#ffffff', imageBox: { x: 0, y: 0, w: 1080, h: 1920 } }
+      };
+
+      const state = {
+        format: 'portrait',
+        artist: $('artist').value,
+        showTitle: $('showTitle').value,
+        genres: $('genres').value,
+        time: $('time').value,
+        image: null,
+        imageUrl: null,
+        fileName: '',
+        imageType: '',
+        transforms: {
+          portrait: { zoom: 1, x: 0, y: 0 },
+          square: { zoom: 1, x: 0, y: 0 },
+          story: { zoom: 1, x: 0, y: 0 }
+        },
+        colors: { square: '#ffffff', story: '#ffffff' }
+      };
+
+      let dragging = false;
+      let dragStart = null;
+      let toastTimer = null;
+      let needsDraw = true;
+
+      function invalidate() { needsDraw = true; }
+
+      function sanitizeFileName(value) {
+        return (value || 'artwork')
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'artwork';
+      }
+
+      function currentTransform() { return state.transforms[state.format]; }
+      function currentFormat() { return formats[state.format]; }
+
+      function fitPreview() {
+        const f = currentFormat();
+        const stage = $('stageWrap');
+        const shell = $('canvasShell');
+        const compact = window.innerWidth <= 860;
+        const availableWidth = Math.max(240, stage.clientWidth - (compact ? 44 : 68));
+        const availableHeight = Math.max(280, window.innerHeight - (compact ? 110 : 134));
+        const scale = Math.min(1, 720 / f.width, availableWidth / f.width, availableHeight / f.height);
+        const displayWidth = Math.max(1, Math.floor(f.width * scale));
+        const displayHeight = Math.max(1, Math.floor(f.height * scale));
+
+        canvas.style.width = `${displayWidth}px`;
+        canvas.style.height = `${displayHeight}px`;
+        shell.style.width = `${displayWidth}px`;
+        shell.style.height = `${displayHeight}px`;
+      }
+
+      function setupCanvas() {
+        const f = currentFormat();
+        canvas.width = f.width;
+        canvas.height = f.height;
+        fitPreview();
+        $('formatLabel').innerHTML = `${f.label} <small>${f.text}</small>`;
+        $('posY').min = -f.height;
+        $('posY').max = f.height;
+        updateControls();
+      }
+
+      function updateControls() {
+        const t = currentTransform();
+        $('zoom').value = Math.round(t.zoom * 100);
+        $('posX').value = Math.round(t.x);
+        $('posY').value = Math.round(t.y);
+        $('zoomValue').textContent = `${Math.round(t.zoom * 100)}%`;
+        $('posXValue').textContent = Math.round(t.x);
+        $('posYValue').textContent = Math.round(t.y);
+
+        const colorEnabled = state.format !== 'portrait';
+        $('elementColor').disabled = !colorEnabled;
+        $('colorWrap').style.opacity = colorEnabled ? '1' : '.38';
+        $('colorNote').textContent = colorEnabled
+          ? 'Il colore viene applicato a testi, linee, logo e pittogrammi.'
+          : 'Nel formato 4:5 la palette bianco/nero resta fissa come nel template originale.';
+        const color = colorEnabled ? state.colors[state.format] : '#ffffff';
+        $('elementColor').value = color;
+        $('colorCode').textContent = color.toUpperCase();
+        invalidate();
+      }
+
+      function showToast(message) {
+        const toast = $('toast');
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      function drawPlaceholder(box) {
+        const grad = ctx.createLinearGradient(box.x, box.y, box.x + box.w, box.y + box.h);
+        grad.addColorStop(0, '#2b2b2b');
+        grad.addColorStop(1, '#111111');
+        ctx.fillStyle = grad;
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(box.x, box.y, box.w, box.h);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(255,255,255,.05)';
+        ctx.lineWidth = 2;
+        const step = Math.max(70, Math.round(box.w / 11));
+        for (let x = -box.h; x < box.w + box.h; x += step) {
+          ctx.beginPath();
+          ctx.moveTo(box.x + x, box.y);
+          ctx.lineTo(box.x + x + box.h, box.y + box.h);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(255,255,255,.72)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '500 25px Arial, Helvetica, sans-serif';
+        ctx.fillText('CARICA UN’IMMAGINE', box.x + box.w / 2, box.y + box.h / 2);
+      }
+
+      function drawImageCover(box) {
+        if (!state.image) {
+          drawPlaceholder(box);
+          return;
+        }
+
+        const image = state.image;
+        const naturalW = image.naturalWidth || image.width;
+        const naturalH = image.naturalHeight || image.height;
+        if (!naturalW || !naturalH) return;
+
+        const cover = Math.max(box.w / naturalW, box.h / naturalH);
+        const t = currentTransform();
+        const scale = cover * t.zoom;
+        const drawW = naturalW * scale;
+        const drawH = naturalH * scale;
+        const x = box.x + (box.w - drawW) / 2 + t.x;
+        const y = box.y + (box.h - drawH) / 2 + t.y;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(box.x, box.y, box.w, box.h);
+        ctx.clip();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, x, y, drawW, drawH);
+        ctx.restore();
+      }
+
+      function fitFont(text, maxWidth, startSize, weight = 700, minSize = 20) {
+        let size = startSize;
+        do {
+          ctx.font = `${weight} ${size}px Arial, Helvetica, sans-serif`;
+          if (ctx.measureText(text).width <= maxWidth) break;
+          size -= 2;
+        } while (size > minSize);
+        return size;
+      }
+
+      function fillTextFit(text, x, y, maxWidth, startSize, weight, color, align = 'left') {
+        const value = text || ' ';
+        const size = fitFont(value, maxWidth, startSize, weight);
+        ctx.font = `${weight} ${size}px Arial, Helvetica, sans-serif`;
+        ctx.fillStyle = color;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(value, x, y);
+      }
+
+      const tintCache = new WeakMap();
+
+      function tintedAsset(asset, color) {
+        if (!asset.complete || !asset.naturalWidth || !asset.naturalHeight) return null;
+        let variants = tintCache.get(asset);
+        if (!variants) {
+          variants = new Map();
+          tintCache.set(asset, variants);
+        }
+        if (variants.has(color)) return variants.get(color);
+
+        const offscreen = document.createElement('canvas');
+        offscreen.width = asset.naturalWidth;
+        offscreen.height = asset.naturalHeight;
+        const offCtx = offscreen.getContext('2d');
+        offCtx.drawImage(asset, 0, 0);
+        offCtx.globalCompositeOperation = 'source-in';
+        offCtx.fillStyle = color;
+        offCtx.fillRect(0, 0, offscreen.width, offscreen.height);
+        variants.set(color, offscreen);
+        return offscreen;
+      }
+
+      function drawVectorAsset(asset, centerX, centerY, width, height, color, rotation = 0) {
+        const source = tintedAsset(asset, color);
+        if (!source) return;
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(rotation);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(source, -width / 2, -height / 2, width, height);
+        ctx.restore();
+      }
+
+      function drawLogo(x, y, size, color) {
+        drawVectorAsset(brandLogoAsset, x + size / 2, y + size / 2, size, size, color);
+      }
+
+      function drawMixcloud(centerX, centerY, width, color, rotation = 0) {
+        const source = tintedAsset(socialLogosAsset, color);
+        if (!source) return;
+        const sourceWidth = 70;
+        const sourceHeight = 24;
+        const height = width * (sourceHeight / sourceWidth);
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(rotation);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(source, 0, 0, sourceWidth, sourceHeight, -width / 2, -height / 2, width, height);
+        ctx.restore();
+      }
+
+      function drawPortrait() {
+        const f = formats.portrait;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, f.width, f.height);
+        drawImageCover(f.imageBox);
+
+        drawLogo(54, 58, 148, '#ffffff');
+
+        ctx.save();
+        ctx.translate(1026, 66);
+        ctx.rotate(Math.PI / 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '400 22px Arial, Helvetica, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Live on Mixcloud', 0, 0);
+        ctx.restore();
+
+        const ink = '#111111';
+        fillTextFit(state.artist.toUpperCase(), 54, 1170, 715, 56, 700, ink);
+        fillTextFit(state.showTitle, 54, 1229, 715, 45, 500, ink);
+        fillTextFit(state.genres, 54, 1301, 345, 27, 400, ink);
+        fillTextFit(state.time, 396, 1301, 500, 27, 400, ink);
+
+        drawMixcloud(1025, 1152, 70, ink, Math.PI / 2);
+      }
+
+      function drawSquare() {
+        const f = formats.square;
+        const color = state.colors.square;
+        drawImageCover(f.imageBox);
+
+        fillTextFit(state.artist, 52, 102, 695, 62, 700, color);
+        fillTextFit(state.showTitle, 52, 158, 645, 42, 500, color);
+        drawLogo(885, 50, 145, color);
+
+        ctx.fillStyle = color;
+        ctx.font = '400 22px Arial, Helvetica, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Live on Mixcloud', 52, 1030);
+        drawMixcloud(316, 1022, 70, color);
+
+        ctx.save();
+        ctx.translate(970, 760);
+        ctx.rotate(Math.PI / 2);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        fillTextFit(state.time, 0, 0, 505, 24, 400, color);
+        fillTextFit(state.genres, 0, -38, 410, 24, 400, color);
+        ctx.restore();
+      }
+
+      function drawStory() {
+        const f = formats.story;
+        const color = state.colors.story;
+        drawImageCover(f.imageBox);
+
+        const overlay = ctx.createLinearGradient(0, 690, 0, 1920);
+        overlay.addColorStop(0, 'rgba(0,0,0,0)');
+        overlay.addColorStop(.42, 'rgba(0,0,0,.16)');
+        overlay.addColorStop(1, 'rgba(0,0,0,.52)');
+        ctx.fillStyle = overlay;
+        ctx.fillRect(0, 650, 1080, 1270);
+
+        const left = 78;
+        const right = 1002;
+        drawLogo(left, 1188, 122, color);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(left, 1342);
+        ctx.lineTo(right, 1342);
+        ctx.stroke();
+
+        fillTextFit(state.artist, left, 1442, 555, 58, 700, color);
+        fillTextFit(state.showTitle, right, 1505, 370, 42, 500, color, 'right');
+        fillTextFit(state.genres, left, 1582, 485, 25, 400, color);
+        fillTextFit(state.time, right, 1624, 500, 25, 400, color, 'right');
+
+        ctx.beginPath();
+        ctx.moveTo(left, 1690);
+        ctx.lineTo(right, 1690);
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.font = '400 22px Arial, Helvetica, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Live on Mixcloud', left, 1751);
+        drawMixcloud(846, 1743, 70, color);
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (state.format === 'portrait') drawPortrait();
+        else if (state.format === 'square') drawSquare();
+        else drawStory();
+      }
+
+      function animationLoop() {
+        if (needsDraw || state.imageType === 'image/gif') {
+          draw();
+          needsDraw = false;
+        }
+        requestAnimationFrame(animationLoop);
+      }
+
+      function switchFormat(format) {
+        if (!formats[format]) return;
+        state.format = format;
+        document.querySelectorAll('.format-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.format === format));
+        setupCanvas();
+      }
+
+      function readImage(file) {
+        if (!file) return;
+        if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type)) {
+          showToast('Formato non supportato. Usa PNG, JPG o GIF.');
+          return;
+        }
+
+        if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+          state.image = image;
+          state.imageUrl = url;
+          state.fileName = file.name;
+          state.imageType = file.type;
+          Object.values(state.transforms).forEach((t) => { t.zoom = 1; t.x = 0; t.y = 0; });
+          $('fileMeta').textContent = `${file.name} · ${image.naturalWidth} × ${image.naturalHeight}px${file.type === 'image/gif' ? ' · GIF animata' : ''}`;
+          updateControls();
+          showToast('Immagine caricata');
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(url);
+          showToast('Non riesco a leggere questa immagine.');
+        };
+        image.src = url;
+      }
+
+      function download(type) {
+        draw();
+        const ext = type === 'image/png' ? 'png' : 'jpg';
+        const suffix = state.format === 'portrait' ? '4x5' : state.format === 'square' ? '1x1' : 'story';
+        const filename = `bsides-${sanitizeFileName(state.artist)}-${suffix}.${ext}`;
+        const quality = type === 'image/jpeg' ? .94 : undefined;
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            showToast('Esportazione non riuscita');
+            return;
+          }
+          const a = document.createElement('a');
+          const url = URL.createObjectURL(blob);
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast(`${filename} scaricato`);
+        }, type, quality);
+      }
+
+      document.querySelectorAll('.format-btn').forEach((button) => {
+        button.addEventListener('click', () => switchFormat(button.dataset.format));
+      });
+
+      [['artist', 'artist'], ['showTitle', 'showTitle'], ['genres', 'genres'], ['time', 'time']].forEach(([id, key]) => {
+        $(id).addEventListener('input', (event) => { state[key] = event.target.value; invalidate(); });
+      });
+
+      $('imageFile').addEventListener('change', (event) => readImage(event.target.files[0]));
+      const uploadZone = $('uploadZone');
+      ['dragenter', 'dragover'].forEach((name) => uploadZone.addEventListener(name, (event) => {
+        event.preventDefault();
+        uploadZone.classList.add('dragover');
+      }));
+      ['dragleave', 'drop'].forEach((name) => uploadZone.addEventListener(name, (event) => {
+        event.preventDefault();
+        uploadZone.classList.remove('dragover');
+      }));
+      uploadZone.addEventListener('drop', (event) => readImage(event.dataTransfer.files[0]));
+
+      $('zoom').addEventListener('input', (event) => {
+        currentTransform().zoom = Number(event.target.value) / 100;
+        updateControls();
+      });
+      $('posX').addEventListener('input', (event) => {
+        currentTransform().x = Number(event.target.value);
+        updateControls();
+      });
+      $('posY').addEventListener('input', (event) => {
+        currentTransform().y = Number(event.target.value);
+        updateControls();
+      });
+      $('resetImage').addEventListener('click', () => {
+        state.transforms[state.format] = { zoom: 1, x: 0, y: 0 };
+        updateControls();
+        showToast('Inquadratura ripristinata');
+      });
+
+      $('elementColor').addEventListener('input', (event) => {
+        if (state.format === 'portrait') return;
+        state.colors[state.format] = event.target.value;
+        $('colorCode').textContent = event.target.value.toUpperCase();
+        invalidate();
+      });
+
+      canvas.addEventListener('pointerdown', (event) => {
+        if (!state.image) return;
+        dragging = true;
+        canvas.classList.add('dragging');
+        canvas.setPointerCapture(event.pointerId);
+        const t = currentTransform();
+        dragStart = { clientX: event.clientX, clientY: event.clientY, x: t.x, y: t.y };
+      });
+
+      canvas.addEventListener('pointermove', (event) => {
+        if (!dragging || !dragStart) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const t = currentTransform();
+        t.x = Math.max(-canvas.width, Math.min(canvas.width, dragStart.x + (event.clientX - dragStart.clientX) * scaleX));
+        t.y = Math.max(-canvas.height, Math.min(canvas.height, dragStart.y + (event.clientY - dragStart.clientY) * scaleY));
+        updateControls();
+      });
+
+      function stopDrag(event) {
+        dragging = false;
+        dragStart = null;
+        canvas.classList.remove('dragging');
+        if (event && canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      }
+      canvas.addEventListener('pointerup', stopDrag);
+      canvas.addEventListener('pointercancel', stopDrag);
+
+      canvas.addEventListener('wheel', (event) => {
+        if (!state.image) return;
+        event.preventDefault();
+        const t = currentTransform();
+        const delta = event.deltaY < 0 ? 1.06 : .94;
+        t.zoom = Math.max(.25, Math.min(4, t.zoom * delta));
+        updateControls();
+      }, { passive: false });
+
+      $('downloadPng').addEventListener('click', () => download('image/png'));
+      $('downloadJpg').addEventListener('click', () => download('image/jpeg'));
+      window.addEventListener('resize', fitPreview);
+
+      setupCanvas();
+      animationLoop();
+    })();
+  </script>
+</body>
+</html>
