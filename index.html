@@ -355,6 +355,30 @@
       </section>
 
       <section class="section">
+        <h2 class="section-title">Sfumatura dall’alto</h2>
+        <div class="range">
+          <div class="range-head"><label for="shadeOpacity">Intensità</label><span class="range-value" id="shadeOpacityValue"></span></div>
+          <input id="shadeOpacity" type="range" min="0" max="100">
+        </div>
+        <div class="range">
+          <div class="range-head"><label for="shadeHeight">Altezza</label><span class="range-value" id="shadeHeightValue"></span></div>
+          <input id="shadeHeight" type="range" min="10" max="100">
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Sfumatura dal basso</h2>
+        <div class="range">
+          <div class="range-head"><label for="bottomOpacity">Intensità</label><span class="range-value" id="bottomOpacityValue"></span></div>
+          <input id="bottomOpacity" type="range" min="0" max="100">
+        </div>
+        <div class="range">
+          <div class="range-head"><label for="bottomHeight">Altezza</label><span class="range-value" id="bottomHeightValue"></span></div>
+          <input id="bottomHeight" type="range" min="10" max="100">
+        </div>
+      </section>
+
+      <section class="section">
         <h2 class="section-title">Colore elementi</h2>
         <div class="color-wrap" id="colorWrap">
           <input id="elementColor" type="color" value="#ffffff" aria-label="Colore testi ed elementi">
@@ -375,7 +399,7 @@
     <section class="workspace">
       <header class="topbar">
         <div class="format-label" id="formatLabel">Post verticale <small>1080 × 1350 px</small></div>
-        <div class="hint">Trascina la foto · <kbd>rotellina</kbd> per scalare</div>
+        <div class="hint">Trascina la foto · <kbd>rotellina</kbd> o due dita per scalare</div>
       </header>
       <div class="stage-wrap" id="stageWrap">
         <div class="canvas-shell" id="canvasShell"><canvas id="artboard" width="1080" height="1350" aria-label="Anteprima artwork B-Sides Radio"></canvas></div>
@@ -422,7 +446,17 @@
           square: { zoom: 1, x: 0, y: 0 },
           story: { zoom: 1, x: 0, y: 0 }
         },
-        colors: { square: '#ffffff', story: '#ffffff' }
+        colors: { square: '#ffffff', story: '#ffffff' },
+        bottomShades: {
+          portrait: { opacity: 0, height: 35 },
+          square: { opacity: 65, height: 55 },
+          story: { opacity: 0, height: 35 }
+        },
+        shades: {
+          portrait: { opacity: 60, height: 45 },
+          square: { opacity: 65, height: 40 },
+          story: { opacity: 0, height: 35 }
+        }
       };
 
       let dragging = false;
@@ -477,6 +511,18 @@
         $('zoomValue').textContent = `${Math.round(t.zoom * 100)}%`;
         $('posXValue').textContent = Math.round(t.x);
         $('posYValue').textContent = Math.round(t.y);
+
+        const shade = state.shades[state.format];
+        $('shadeOpacity').value = shade.opacity;
+        $('shadeHeight').value = shade.height;
+        $('shadeOpacityValue').textContent = `${shade.opacity}%`;
+        $('shadeHeightValue').textContent = `${shade.height}%`;
+
+        const bottom = state.bottomShades[state.format];
+        $('bottomOpacity').value = bottom.opacity;
+        $('bottomHeight').value = bottom.height;
+        $('bottomOpacityValue').textContent = `${bottom.opacity}%`;
+        $('bottomHeightValue').textContent = `${bottom.height}%`;
 
         const colorEnabled = state.format !== 'portrait';
         $('elementColor').disabled = !colorEnabled;
@@ -554,6 +600,22 @@
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(image, x, y, drawW, drawH);
         ctx.restore();
+      }
+
+      function drawShade(box, { opacity, height }, fromBottom = false) {
+        if (!opacity) return;
+        const h = box.h * height / 100;
+        const edge = fromBottom ? box.y + box.h : box.y;
+        const end = fromBottom ? edge - h : edge + h;
+        const grad = ctx.createLinearGradient(0, edge, 0, end);
+        // Curva morbida: evita lo "stacco" visibile di una sfumatura lineare.
+        for (let i = 0; i <= 10; i++) {
+          const p = i / 10;
+          const eased = 1 - p * p * (3 - 2 * p);
+          grad.addColorStop(p, `rgba(0,0,0,${(opacity / 100 * eased).toFixed(3)})`);
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(box.x, Math.min(edge, end), box.w, h);
       }
 
       function fitFont(text, maxWidth, startSize, weight = 700, minSize = 20) {
@@ -635,6 +697,8 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, f.width, f.height);
         drawImageCover(f.imageBox);
+        drawShade(f.imageBox, state.shades[state.format]);
+        drawShade(f.imageBox, state.bottomShades[state.format], true);
 
         drawLogo(54, 58, 148, '#ffffff');
 
@@ -660,6 +724,8 @@
         const f = formats.square;
         const color = state.colors.square;
         drawImageCover(f.imageBox);
+        drawShade(f.imageBox, state.shades[state.format]);
+        drawShade(f.imageBox, state.bottomShades[state.format], true);
 
         fillTextFit(state.artist, 52, 102, 695, 62, 700, color);
         fillTextFit(state.showTitle, 52, 158, 645, 42, 500, color);
@@ -685,6 +751,8 @@
         const f = formats.story;
         const color = state.colors.story;
         drawImageCover(f.imageBox);
+        drawShade(f.imageBox, state.shades[state.format]);
+        drawShade(f.imageBox, state.bottomShades[state.format], true);
 
         const overlay = ctx.createLinearGradient(0, 690, 0, 1920);
         overlay.addColorStop(0, 'rgba(0,0,0,0)');
@@ -831,6 +899,20 @@
         showToast('Inquadratura ripristinata');
       });
 
+      [['shadeOpacity', 'opacity'], ['shadeHeight', 'height']].forEach(([id, key]) => {
+        $(id).addEventListener('input', (event) => {
+          state.shades[state.format][key] = Number(event.target.value);
+          updateControls();
+        });
+      });
+
+      [['bottomOpacity', 'opacity'], ['bottomHeight', 'height']].forEach(([id, key]) => {
+        $(id).addEventListener('input', (event) => {
+          state.bottomShades[state.format][key] = Number(event.target.value);
+          updateControls();
+        });
+      });
+
       $('elementColor').addEventListener('input', (event) => {
         if (state.format === 'portrait') return;
         state.colors[state.format] = event.target.value;
@@ -838,34 +920,86 @@
         invalidate();
       });
 
-      canvas.addEventListener('pointerdown', (event) => {
-        if (!state.image) return;
-        dragging = true;
-        canvas.classList.add('dragging');
-        canvas.setPointerCapture(event.pointerId);
+      // Un dito (o mouse): sposta. Due dita: pizzica per scalare.
+      const pointers = new Map();
+      let pinch = null;
+
+      function toCanvas(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left) * canvas.width / rect.width,
+          y: (clientY - rect.top) * canvas.height / rect.height
+        };
+      }
+
+      function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+      function pinchInfo() {
+        const [a, b] = [...pointers.values()];
+        return {
+          distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2
+        };
+      }
+
+      // Riparte dalla posizione attuale ogni volta che cambia il numero di dita,
+      // così la foto non fa salti.
+      function startGesture() {
         const t = currentTransform();
-        dragStart = { clientX: event.clientX, clientY: event.clientY, x: t.x, y: t.y };
+        dragStart = null;
+        pinch = null;
+        if (pointers.size === 1) {
+          const [p] = pointers.values();
+          dragStart = { px: p.x, py: p.y, x: t.x, y: t.y };
+        } else if (pointers.size === 2) {
+          pinch = { ...pinchInfo(), zoom: t.zoom, tx: t.x, ty: t.y };
+        }
+        dragging = pointers.size > 0;
+        canvas.classList.toggle('dragging', dragging);
+      }
+
+      canvas.addEventListener('pointerdown', (event) => {
+        if (!state.image || pointers.size >= 2) return;
+        canvas.setPointerCapture(event.pointerId);
+        pointers.set(event.pointerId, toCanvas(event.clientX, event.clientY));
+        startGesture();
       });
 
       canvas.addEventListener('pointermove', (event) => {
-        if (!dragging || !dragStart) return;
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
+        if (!pointers.has(event.pointerId)) return;
+        pointers.set(event.pointerId, toCanvas(event.clientX, event.clientY));
         const t = currentTransform();
-        t.x = Math.max(-canvas.width, Math.min(canvas.width, dragStart.x + (event.clientX - dragStart.clientX) * scaleX));
-        t.y = Math.max(-canvas.height, Math.min(canvas.height, dragStart.y + (event.clientY - dragStart.clientY) * scaleY));
+
+        if (pinch) {
+          const now = pinchInfo();
+          const box = currentFormat().imageBox;
+          const zoom = clamp(pinch.zoom * now.distance / pinch.distance, .25, 4);
+          const ratio = zoom / pinch.zoom;
+          const cx = box.x + box.w / 2;
+          const cy = box.y + box.h / 2;
+          // Il punto della foto tra le due dita resta sotto le dita.
+          t.zoom = zoom;
+          t.x = now.x - (pinch.x - cx - pinch.tx) * ratio - cx;
+          t.y = now.y - (pinch.y - cy - pinch.ty) * ratio - cy;
+        } else if (dragStart) {
+          const p = pointers.get(event.pointerId);
+          t.x = dragStart.x + p.x - dragStart.px;
+          t.y = dragStart.y + p.y - dragStart.py;
+        }
+
+        t.x = clamp(t.x, -canvas.width, canvas.width);
+        t.y = clamp(t.y, -canvas.height, canvas.height);
         updateControls();
       });
 
-      function stopDrag(event) {
-        dragging = false;
-        dragStart = null;
-        canvas.classList.remove('dragging');
-        if (event && canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      function endPointer(event) {
+        if (!pointers.delete(event.pointerId)) return;
+        startGesture();
       }
-      canvas.addEventListener('pointerup', stopDrag);
-      canvas.addEventListener('pointercancel', stopDrag);
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+      canvas.addEventListener('lostpointercapture', endPointer);
 
       canvas.addEventListener('wheel', (event) => {
         if (!state.image) return;
