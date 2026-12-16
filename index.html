@@ -187,6 +187,8 @@
     input[type="color"] { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; cursor: pointer; }
     input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
     input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
+    .swatch { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+    .swatch[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 2px; }
     .color-code { font-size: 11px; font-variant-numeric: tabular-nums; }
     .disabled-note { margin: 8px 0 0; color: var(--muted); font-size: 10px; line-height: 1.4; }
 
@@ -383,6 +385,8 @@
         <div class="color-wrap" id="colorWrap">
           <input id="elementColor" type="color" value="#ffffff" aria-label="Colore testi ed elementi">
           <span class="color-code" id="colorCode">#FFFFFF</span>
+          <button class="swatch" type="button" data-color="#ffffff" style="background:#ffffff; margin-left:auto" aria-label="Bianco" title="Bianco"></button>
+          <button class="swatch" type="button" data-color="#fbdb00" style="background:#FBDB00" aria-label="Giallo B-Sides #FBDB00" title="Giallo #FBDB00"></button>
         </div>
         <p class="disabled-note" id="colorNote">Nel formato 4:5 la palette bianco/nero resta fissa come nel template originale.</p>
       </section>
@@ -446,11 +450,11 @@
           square: { zoom: 1, x: 0, y: 0 },
           story: { zoom: 1, x: 0, y: 0 }
         },
-        colors: { square: '#ffffff', story: '#ffffff' },
+        colors: { portrait: '#ffffff', square: '#ffffff', story: '#ffffff' },
         bottomShades: {
           portrait: { opacity: 0, height: 35 },
           square: { opacity: 65, height: 55 },
-          story: { opacity: 0, height: 35 }
+          story: { opacity: 30, height: 50 }
         },
         shades: {
           portrait: { opacity: 60, height: 45 },
@@ -524,15 +528,15 @@
         $('bottomOpacityValue').textContent = `${bottom.opacity}%`;
         $('bottomHeightValue').textContent = `${bottom.height}%`;
 
-        const colorEnabled = state.format !== 'portrait';
-        $('elementColor').disabled = !colorEnabled;
-        $('colorWrap').style.opacity = colorEnabled ? '1' : '.38';
-        $('colorNote').textContent = colorEnabled
-          ? 'Il colore viene applicato a testi, linee, logo e pittogrammi.'
-          : 'Nel formato 4:5 la palette bianco/nero resta fissa come nel template originale.';
-        const color = colorEnabled ? state.colors[state.format] : '#ffffff';
+        $('colorNote').textContent = state.format === 'portrait'
+          ? 'Il colore viene applicato a logo e scritta sulla foto. La fascia bianca resta con testi neri.'
+          : 'Il colore viene applicato a testi, linee, logo e pittogrammi.';
+        const color = state.colors[state.format];
         $('elementColor').value = color;
         $('colorCode').textContent = color.toUpperCase();
+        document.querySelectorAll('.swatch').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.color === color));
+        });
         invalidate();
       }
 
@@ -700,12 +704,13 @@
         drawShade(f.imageBox, state.shades[state.format]);
         drawShade(f.imageBox, state.bottomShades[state.format], true);
 
-        drawLogo(54, 58, 148, '#ffffff');
+        const color = state.colors.portrait;
+        drawLogo(54, 58, 148, color);
 
         ctx.save();
         ctx.translate(1026, 66);
         ctx.rotate(Math.PI / 2);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = color;
         ctx.font = '400 22px Arial, Helvetica, sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText('Live on Mixcloud', 0, 0);
@@ -914,10 +919,15 @@
       });
 
       $('elementColor').addEventListener('input', (event) => {
-        if (state.format === 'portrait') return;
         state.colors[state.format] = event.target.value;
-        $('colorCode').textContent = event.target.value.toUpperCase();
-        invalidate();
+        updateControls();
+      });
+
+      document.querySelectorAll('.swatch').forEach((button) => {
+        button.addEventListener('click', () => {
+          state.colors[state.format] = button.dataset.color;
+          updateControls();
+        });
       });
 
       // Un dito (o mouse): sposta. Due dita: pizzica per scalare.
